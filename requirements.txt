@@ -1,0 +1,14 @@
+# Core (all free / open source)
+numpy>=1.26
+scipy>=1.11
+pillow>=10.0
+soundfile>=0.12
+gradio>=5.0
+imageio-ffmpeg>=0.5        # bundled ffmpeg fallback if ffmpeg is not on PATH
+kokoro-onnx>=0.4           # Kokoro-82M TTS (Apache-2.0), CPU via onnxruntime
+onnxruntime>=1.17
+
+# Optional
+anthropic>=0.40            # Claude script writer (needs ANTHROPIC_API_KEY)
+piper-tts>=1.2             # alternative TTS (place a voice .onnx in models/piper/)
+pytest>=8                  # tests
