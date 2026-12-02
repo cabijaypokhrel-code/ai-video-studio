@@ -34,7 +34,7 @@ def load_history() -> list[dict]:
     if not p.exists():
         return []
     try:
-        return json.loads(p.read_text())
+        return json.loads(p.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError):
         return []
 
@@ -45,5 +45,5 @@ def add_history(entry: dict) -> None:
         h.insert(0, {**entry, "created": entry.get("created") or time.strftime("%Y-%m-%d %H:%M:%S")})
         settings.output_dir.mkdir(parents=True, exist_ok=True)
         tmp = history_path().with_suffix(".tmp")
-        tmp.write_text(json.dumps(h, indent=1))
+        tmp.write_text(json.dumps(h, indent=1), encoding="utf-8")
         tmp.replace(history_path())

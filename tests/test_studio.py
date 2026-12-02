@@ -175,7 +175,7 @@ def test_schedule_queue(tmp_path, monkeypatch):
     from studio.publishing import base
     monkeypatch.setattr(settings, "output_dir", tmp_path)
     (tmp_path / "v").mkdir()
-    (tmp_path / "v" / "metadata.json").write_text(json.dumps({"title": "t", "description": "d", "hashtags": []}))
+    (tmp_path / "v" / "metadata.json").write_text(json.dumps({"title": "t", "description": "d", "hashtags": []}), encoding="utf-8")
     base.schedule(str(tmp_path / "v"), "youtube", time.time() - 1)
     ran = base.run_due()
     assert len(ran) == 1 and ran[0].status == "failed" and "not configured" in ran[0].result

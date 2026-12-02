@@ -175,8 +175,8 @@ def generate(topic: str, duration: float | None = None, fmt: str | None = None, 
         words = [w for sc in plan.scenes for w in sc.words]
         cues = subtitles.build_cues(words, prof.caption_style)
         srt = folder / "subtitles.srt"
-        srt.write_text(subtitles.to_srt(cues))
-        (folder / "subtitles.vtt").write_text(subtitles.to_vtt(cues))
+        srt.write_text(subtitles.to_srt(cues), encoding="utf-8")
+        (folder / "subtitles.vtt").write_text(subtitles.to_vtt(cues), encoding="utf-8")
 
         # ---- render with QC + fallbacks
         job = compositor.RenderJob(plan=plan, size=size, fps=fps, total=total, envelopes=envelopes, cues=cues,
@@ -230,10 +230,10 @@ def generate(topic: str, duration: float | None = None, fmt: str | None = None, 
                 "duration": round(report.get("duration", total), 2), "topic": topic, "writer": plan.writer,
                 "voice": f"{'/'.join(sorted(engines))}:{plan.voice}", "music": f"procedural:{plan.music_mood}",
                 "images": provider.name if provider else "procedural"}
-        (folder / "metadata.json").write_text(json.dumps(meta, indent=1, ensure_ascii=False))
-        (folder / "title.txt").write_text(plan.title + "\n")
-        (folder / "description.txt").write_text(desc + "\n")
-        (folder / "hashtags.txt").write_text(" ".join(plan.hashtags) + "\n")
+        (folder / "metadata.json").write_text(json.dumps(meta, indent=1, ensure_ascii=False), encoding="utf-8")
+        (folder / "title.txt").write_text(plan.title + "\n", encoding="utf-8")
+        (folder / "description.txt").write_text(desc + "\n", encoding="utf-8")
+        (folder / "hashtags.txt").write_text(" ".join(plan.hashtags) + "\n", encoding="utf-8")
         script_md = [f"# {plan.title}", "", f"**Topic:** {topic}  ", f"**Category:** {prof.label}  ",
                      f"**Concept:** {plan.concept}  ", f"**Writer:** {plan.writer}", "", "## Characters"]
         script_md += [f"- **{c.name}** ({c.kind}{', ' + c.role if c.role else ''})" for c in plan.characters] or ["- (none)"]
@@ -244,9 +244,9 @@ def generate(topic: str, duration: float | None = None, fmt: str | None = None, 
                           f"{sc.narration}", ""]
             if sc.on_screen_text:
                 script_md.append(f"*On screen:* {sc.on_screen_text}\n")
-        (folder / "script.md").write_text("\n".join(script_md))
-        (folder / "plan.json").write_text(json.dumps(plan.to_dict(), indent=1, ensure_ascii=False, default=str))
-        (folder / "qc_report.json").write_text(json.dumps(report, indent=1))
+        (folder / "script.md").write_text("\n".join(script_md), encoding="utf-8")
+        (folder / "plan.json").write_text(json.dumps(plan.to_dict(), indent=1, ensure_ascii=False, default=str), encoding="utf-8")
+        (folder / "qc_report.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
         shutil.rmtree(work, ignore_errors=True)
         secs = time.time() - t_start
         library.add_history({"topic": topic, "title": plan.title, "category": plan.category, "format": plan.format,

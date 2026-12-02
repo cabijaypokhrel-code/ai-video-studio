@@ -21,7 +21,7 @@ def _ffprobe() -> str:
 
 def probe(path: str) -> dict:
     r = subprocess.run([_ffprobe(), "-v", "error", "-show_streams", "-show_format", "-of", "json", path],
-                       capture_output=True, text=True, timeout=120)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
     if r.returncode != 0:
         raise RuntimeError(r.stderr)
     return json.loads(r.stdout)
@@ -59,7 +59,7 @@ def check(path: str, size: tuple[int, int], fps: int, target: float, expected: f
     # full decode (detects corruption) + black frames + long silences in one pass
     r2 = subprocess.run([ffmpeg_bin(), "-v", "info", "-nostats", "-i", path, "-vf", "blackdetect=d=0.4:pix_th=0.06",
                          "-af", "silencedetect=n=-45dB:d=1.6", "-f", "null", "-"],
-                        capture_output=True, text=True, timeout=900)
+                        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
     errors = [l for l in r2.stderr.splitlines()
               if re.search(r"error|corrupt|invalid data", l, re.I) and "detect" not in l]
     add("decodes without errors", r2.returncode == 0 and not errors, "; ".join(errors[:3]) or "clean")

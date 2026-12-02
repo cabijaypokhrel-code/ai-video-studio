@@ -104,12 +104,12 @@ def load_queue() -> list[ScheduledPost]:
     p = _queue_path()
     if not p.exists():
         return []
-    return [ScheduledPost(**x) for x in json.loads(p.read_text())]
+    return [ScheduledPost(**x) for x in json.loads(p.read_text(encoding="utf-8"))]
 
 
 def save_queue(q: list[ScheduledPost]) -> None:
     settings.output_dir.mkdir(parents=True, exist_ok=True)
-    _queue_path().write_text(json.dumps([asdict(x) for x in q], indent=1))
+    _queue_path().write_text(json.dumps([asdict(x) for x in q], indent=1), encoding="utf-8")
 
 
 def schedule(folder: str, platform: str, publish_at: float, privacy: str = "private") -> ScheduledPost:

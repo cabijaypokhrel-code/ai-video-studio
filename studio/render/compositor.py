@@ -250,12 +250,12 @@ def render(job: RenderJob, audio_path: str, out_path: str, workdir: Path, progre
             if progress:
                 progress(done / chunks)
     lst = workdir / "segments.txt"
-    lst.write_text("".join(f"file '{Path(s[3]).name}'\n" for s in segs))
+    lst.write_text("".join(f"file '{Path(s[3]).name}'\n" for s in segs), encoding="utf-8")
     cmd = [ffmpeg_bin(), "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-i", audio_path,
            "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
            "-af", f"loudnorm=I={settings.target_lufs}:TP=-1.5:LRA=11", "-ar", "48000",
            "-t", f"{job.total:.3f}", "-movflags", "+faststart", out_path]
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
         raise RuntimeError(f"ffmpeg mux failed: {r.stderr[-800:]}")
     return out_path

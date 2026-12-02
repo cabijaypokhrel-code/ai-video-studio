@@ -6,6 +6,10 @@ rem  later runs start in about a minute. Keep this window open while
 rem  you use the studio; close it to stop.
 rem ===================================================================
 setlocal
+rem use UTF-8 everywhere (titles and captions can contain emoji)
+set PYTHONUTF8=1
+set PYTHONIOENCODING=utf-8
+chcp 65001 >nul
 cd /d "%~dp0"
 title AI Video Studio
 echo.
