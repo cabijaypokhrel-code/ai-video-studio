@@ -10,6 +10,18 @@ sound effects, captions, transitions, thumbnail and post copy by itself.
 
 ---
 
+## Easiest start on Windows (no technical knowledge needed)
+
+1. On https://github.com/cabijaypokhrel-code/ai-video-studio click the green **Code** button →
+   **Download ZIP**.
+2. Open your Downloads folder, right-click `ai-video-studio-main.zip` → **Extract All** → **Extract**.
+3. In the extracted folder, double-click **`Start-AI-Video-Studio.bat`**.
+   If Windows shows "Windows protected your PC", click **More info → Run anyway**.
+4. The first time it installs Python, FFmpeg and the studio (10–15 min) and may ask you to
+   double-click the file once more. Then your browser opens the studio.
+
+Keep the black window open while you use it; close it to stop. Videos are saved in `outputs`.
+
 ## Quick start
 
 ```bash
