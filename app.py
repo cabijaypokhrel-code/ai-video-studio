@@ -209,10 +209,11 @@ def ensure_models():
 if __name__ == "__main__":
     settings.ensure_dirs()
     ensure_models()
-    on_space = bool(os.environ.get("SPACE_ID"))
+    on_space = bool(os.environ.get("SPACE_ID") or os.environ.get("CODESPACES"))
     password = os.environ.get("AVS_PASSWORD", "").strip()
     build().queue(default_concurrency_limit=1, max_size=10).launch(
         server_name=os.environ.get("AVS_HOST", "0.0.0.0" if on_space else "127.0.0.1"),
         server_port=int(os.environ.get("AVS_PORT", "7860")),
         auth=(os.environ.get("AVS_USERNAME", "studio"), password) if password else None,
+        share=os.environ.get("AVS_SHARE", "").lower() in ("1", "true", "yes"),
         allowed_paths=[str(settings.output_dir)], theme=gr.themes.Soft(primary_hue="indigo"), css=CSS)

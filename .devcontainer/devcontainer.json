@@ -1,0 +1,9 @@
+{
+  "name": "AI Video Studio",
+  "image": "mcr.microsoft.com/devcontainers/python:3.11",
+  "hostRequirements": { "cpus": 4, "memory": "8gb" },
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng libsndfile1 && pip install -r requirements.txt && python setup_models.py",
+  "postAttachCommand": "python app.py",
+  "forwardPorts": [7860],
+  "portsAttributes": { "7860": { "label": "AI Video Studio", "onAutoForward": "openBrowser" } }
+}

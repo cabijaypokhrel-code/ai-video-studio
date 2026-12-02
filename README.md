@@ -27,7 +27,17 @@ python cli.py "Create a funny 45-second video about an accountant who uses AI to
 python cli.py "The history of Bitcoin" --duration 90 --format youtube
 ```
 
-### Put it online (Hugging Face Spaces, free CPU tier)
+### Run it online for free (no install)
+
+* **Google Colab** — open
+  [colab.research.google.com/github/cabijaypokhrel-code/ai-video-studio/blob/main/colab.ipynb](https://colab.research.google.com/github/cabijaypokhrel-code/ai-video-studio/blob/main/colab.ipynb)
+  (works while the repo is public; otherwise upload `colab.ipynb` in Colab), choose **Runtime → Run all**,
+  and open the `https://….gradio.live` link it prints (valid while the notebook runs, max 72 h).
+* **GitHub Codespaces** — on the repo page click **Code → Codespaces → Create codespace on main**.
+  Setup runs automatically (a few minutes) and the studio opens on forwarded port 7860. Uses your
+  free monthly Codespaces hours; stop the codespace when done.
+
+### Put it online permanently (Hugging Face Spaces)
 
 ```bash
 HF_TOKEN=hf_xxx ./deploy/deploy_hf.sh <your-hf-username>/ai-video-studio
