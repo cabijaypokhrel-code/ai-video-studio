@@ -64,6 +64,11 @@ class SceneRenderer:
         self.fg_crop = self.stage.fg.crop(self.fg_box) if self.fg_box else None
         self.blink_phase = self.rnd.uniform(0, 3)
         self.thumb = thumb
+        self.reader = None
+        if scene.video_path:
+            from .stock import ClipReader
+            self.reader = ClipReader(scene.video_path, (self.W, self.H), fps)
+            self._shade = Image.new("RGB", (self.W, self.H), (8, 10, 20))
         self._sticker = None if not stickers else graphics.sticker(scene.on_screen_text.upper(), self.W, self.accent2,
                                          tilt=self.rnd.choice([-5, -3, 3, 5])) if scene.on_screen_text else None
 
@@ -226,8 +231,17 @@ class SceneRenderer:
             paste_center(world, im, hx + ox * sh * 1.05, hy + oy * sh + sh * 0.05 + bob)
 
     # ------------------------------------------------------------------ frame
+    def _video_frame(self, t: float) -> Image.Image:
+        """Stock footage under the graphics; darkened behind title/stat/list cards for readability."""
+        base = self.reader.frame(t)
+        if self.graphic:
+            base = Image.blend(base, self._shade, 0.5)
+        return base.convert("RGBA")
+
     def frame(self, t: float) -> Image.Image:
         t = max(0.0, t)
+        if self.reader is not None:
+            return self._overlays(self._video_frame(t), t)
         world = (self.bg_dim if self.graphic else self.bg).copy()
         heads = None
         if not self.graphic and not (self.ai_bg is not None and self.v.kind == "character"):
@@ -242,6 +256,10 @@ class SceneRenderer:
                                           and self.v.props) else None
         box = self._camera(t)
         out = world.resize((self.W, self.H), Image.BILINEAR, box=box)
+        return self._overlays(out, t, hero_prop)
+
+    def _overlays(self, out: Image.Image, t: float, hero_prop: str | None = None) -> Image.Image:
+        """Motion graphics, icons and stickers on top of the scene background (drawing, image or video)."""
         if hero_prop:  # big animated icon filling the space between card and captions
             k = ease_out_back((t - 0.25) / 0.45)
             if k > 0.02:

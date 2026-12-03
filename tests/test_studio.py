@@ -304,3 +304,38 @@ def test_ai_images_unavailable_means_cartoons(tmp_path, monkeypatch):
             raise RuntimeError("offline")
     assert pipeline._fetch_images(p, Down(), (1080, 1920), tmp_path, 1) == 0
     assert not any(s.image_path for s in p.scenes)
+
+
+def test_clip_normalise_and_reader(tmp_path):
+    import subprocess
+    from studio.render.compositor import ffmpeg_bin
+    from studio.visuals import stock
+    src = tmp_path / "src.mp4"
+    subprocess.run([ffmpeg_bin(), "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=25",
+                    "-t", "1.5", str(src)], check=True)
+    out = stock.normalize(str(src), str(tmp_path / "n.mp4"), (216, 384), 30, 3.0)  # loops a 1.5 s clip to 3 s
+    r = stock.ClipReader(out, (216, 384), 30)
+    a, b, late = r.frame(0.0), r.frame(0.5), r.frame(2.8)
+    assert a.size == (216, 384) and np.asarray(a).std() > 5
+    assert np.abs(np.asarray(a, float) - np.asarray(b, float)).mean() > 1  # it moves
+    assert late.size == (216, 384)
+    r.close()
+
+
+def test_stock_queries_and_no_key_fallback(tmp_path, monkeypatch):
+    from studio import pipeline
+    from studio.visuals import stock
+    monkeypatch.setattr(planner, "available_llms", lambda: [])
+    monkeypatch.setattr(stock, "available", lambda: False)
+    p = planner.plan_video("lovestory of aakash and strawberry")
+    q = stock.scene_queries(p, p.scenes[1])
+    assert q and all(isinstance(x, str) and x for x in q)
+
+    class NoImages:
+        name = "none"
+
+        def generate(self, *a):
+            raise RuntimeError("offline")
+    monkeypatch.setattr(pipeline.providers, "get_provider", lambda *a: NoImages())
+    stats = pipeline._fetch_media(p, "video", (1080, 1920), tmp_path, 1)
+    assert stats["clips"] == 0 and not any(s.video_path for s in p.scenes)

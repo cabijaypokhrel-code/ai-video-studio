@@ -128,9 +128,42 @@ def _fetch_images(plan: VideoPlan, provider, size, work: Path, seed: int) -> int
     return len(made)
 
 
+def _fetch_media(plan: VideoPlan, mode: str, size, work: Path, seed: int) -> dict:
+    """Stock video clips first (mode 'video'), AI images for every scene without a clip."""
+    import copy
+    from .visuals import stock
+    stats = {"clips": 0, "images": 0}
+    missing = list(plan.scenes)
+    if mode == "video" and stock.available():
+        used: set[int] = set()
+        missing = []
+        fails = 0
+        for sc in plan.scenes:
+            if fails >= 3 and not stats["clips"]:
+                missing.append(sc)
+                continue
+            try:
+                raw = work / f"raw_{sc.index:02d}.mp4"
+                sc.clip_info = stock.find_clip(plan, sc, size[1] > size[0], used, raw)
+                sc.raw_clip = str(raw)  # type: ignore[attr-defined]
+                stats["clips"] += 1
+                fails = 0
+            except Exception as e:
+                log.warning("no stock clip for scene %d (%s)", sc.index + 1, e)
+                missing.append(sc)
+                fails += 1
+    if missing:
+        provider = providers.get_provider("auto")
+        sub = copy.copy(plan)
+        sub.scenes = missing
+        stats["images"] = _fetch_images(sub, provider, size, work, seed) if provider else 0
+    return stats
+
+
 def generate(topic: str, duration: float | None = None, fmt: str | None = None, category: str | None = None,
              progress: Progress | None = None, workers: int | None = None, visuals: str | None = None) -> Result:
-    """visuals: None/"auto" = AI images with cartoon fallback, "procedural" = cartoon only."""
+    """visuals: "video" = stock video clips (Pexels key) + AI images for the rest, "auto" = AI images,
+    "procedural" = cartoon only. None picks "video" when a Pexels key is saved, else "auto"."""
     t_start = time.time()
     settings.ensure_dirs()
     notes: list[str] = []
@@ -156,10 +189,15 @@ def generate(topic: str, duration: float | None = None, fmt: str | None = None, 
 
         # ---- AI images in the background while the narration is voiced
         from concurrent.futures import ThreadPoolExecutor
-        provider = providers.get_provider(visuals)
-        img_pool = ThreadPoolExecutor(max_workers=1) if provider else None
-        img_future = img_pool.submit(_fetch_images, plan, provider, FORMATS[plan.format]["size"], work,
-                                     seed_for(topic) % 100000) if provider else None
+        from .visuals import stock
+        mode = visuals or ("video" if stock.available() else "auto")
+        if mode == "video" and not stock.available():
+            prog(0.1, "No Pexels key saved – using AI images instead of video clips")
+            mode = "auto"
+        use_media = mode in ("video", "auto", "pollinations")
+        img_pool = ThreadPoolExecutor(max_workers=1) if use_media else None
+        img_future = img_pool.submit(_fetch_media, plan, mode, FORMATS[plan.format]["size"], work,
+                                     seed_for(topic) % 100000) if use_media else None
 
         # ---- voice + duration fit
         speed = plan.voice_speed
@@ -189,16 +227,28 @@ def generate(topic: str, duration: float | None = None, fmt: str | None = None, 
             env = _envelope_per_frame(np.concatenate([np.zeros(int(lead * tts.SR), np.float32), r.audio]), fps)
             envelopes.append(env)
 
-        n_images = 0
+        media = {"clips": 0, "images": 0}
         if img_future:
-            prog(0.47, "Finishing AI images for each scene…")
+            prog(0.47, "Finishing video clips / AI images for each scene…")
             try:
-                n_images = img_future.result(timeout=600)
+                media = img_future.result(timeout=900)
             except Exception as e:
-                log.warning("AI images unavailable (%s) – using cartoon art", e)
+                log.warning("media unavailable (%s) – using cartoon art", e)
             img_pool.shutdown(wait=False)
-            prog(0.53, f"AI images: {n_images} generated for {len(plan.scenes)} scenes" if n_images else
-                 "AI image service unavailable – using cartoon art")
+            clip_scenes = [sc for sc in plan.scenes if getattr(sc, "raw_clip", "")]
+            if clip_scenes:  # fit each clip to its scene: crop, fps, loop/trim to the exact length
+                with ThreadPoolExecutor(max_workers=3) as ex:
+                    futs = {sc.index: ex.submit(stock.normalize, sc.raw_clip, str(work / f"clip_{sc.index:02d}.mp4"),
+                                                size, fps, sc.duration) for sc in clip_scenes}
+                for sc in clip_scenes:
+                    try:
+                        sc.video_path = futs[sc.index].result()
+                    except Exception as e:
+                        log.warning("clip for scene %d unusable (%s)", sc.index + 1, e)
+            n_vid = sum(1 for sc in plan.scenes if sc.video_path)
+            prog(0.53, f"Visuals: {n_vid} video clips, {sum(1 for sc in plan.scenes if sc.image_path and not sc.video_path)}"
+                 f" AI images, {sum(1 for sc in plan.scenes if not sc.image_path and not sc.video_path)} drawings")
+        n_images = media.get("images", 0)
 
         # ---- sound
         prog(0.55, "Composing music, placing sound effects, mixing…")
@@ -271,14 +321,18 @@ def generate(topic: str, duration: float | None = None, fmt: str | None = None, 
 
         # ---- package
         desc = plan.description.strip()
+        sources = sorted({(s.clip_info.split("(")[-1].split(" #")[0]) for s in plan.scenes if s.clip_info})
+        if sources:
+            desc += f"\n\nStock footage: {', '.join(sources)}."
         if plan.hashtags and not any(h in desc for h in plan.hashtags):
             desc = f"{desc}\n\n{' '.join(plan.hashtags)}"
         meta = {"title": plan.title, "description": desc, "hashtags": plan.hashtags, "category": plan.category,
                 "category_label": prof.label, "format": plan.format, "resolution": f"{size[0]}x{size[1]}",
                 "duration": round(report.get("duration", total), 2), "topic": topic, "writer": plan.writer,
                 "voice": f"{'/'.join(sorted(engines))}:{plan.voice}", "music": f"procedural:{plan.music_mood}",
-                "images": (f"{provider.name} AI images ({n_images}/{len(plan.scenes)} scenes)"
-                           if provider and n_images else "procedural cartoon")}
+                "images": (f"{sum(1 for s in plan.scenes if s.video_path)} stock video clips, "
+                           f"{sum(1 for s in plan.scenes if s.image_path and not s.video_path)} AI images, "
+                           f"{sum(1 for s in plan.scenes if not s.image_path and not s.video_path)} drawings")}
         (folder / "metadata.json").write_text(json.dumps(meta, indent=1, ensure_ascii=False), encoding="utf-8")
         (folder / "title.txt").write_text(plan.title + "\n", encoding="utf-8")
         (folder / "description.txt").write_text(desc + "\n", encoding="utf-8")

@@ -46,6 +46,8 @@ class Scene:
     start: float = 0.0
     words: list[dict[str, Any]] = field(default_factory=list)  # [{w, start, end}] absolute times
     image_path: str = ""
+    video_path: str = ""           # normalised stock clip (exact frame size/fps, covers the scene)
+    clip_info: str = ""
 
 
 @dataclass

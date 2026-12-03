@@ -34,7 +34,25 @@ EXAMPLES = [
 ]
 
 DURATIONS = ["Auto", "15 s", "30 s", "45 s", "60 s", "90 s", "2 min", "3 min"]
-VISUAL_CHOICES = ["AI images (free, needs internet)", "Cartoon drawings (works offline)"]
+VISUAL_CHOICES = ["Real video clips (free Pixabay/Pexels key)", "AI images (free, needs internet)",
+                  "Cartoon drawings (works offline)"]
+
+
+def default_visual() -> str:
+    from studio.visuals import stock
+    return VISUAL_CHOICES[0] if stock.available() else VISUAL_CHOICES[1]
+
+
+def save_keys(pixabay: str, pexels: str):
+    from studio import keys
+    if pixabay.strip():
+        keys.set("PIXABAY_API_KEY", pixabay)
+    if pexels.strip():
+        keys.set("PEXELS_API_KEY", pexels)
+    from studio.visuals import stock
+    msg = ("✅ Saved. New videos will use real video clips." if stock.available()
+           else "⚠️ No key saved yet — paste your Pixabay key above.")
+    return "", "", msg, gr.update(value=default_visual())
 FORMAT_CHOICES = ["Auto", "Shorts / TikTok / Reels (9:16, 1080×1920)", "YouTube (16:9, 1920×1080)"]
 
 
@@ -102,12 +120,13 @@ def history_rows():
     return rows
 
 
-def run(topic, duration, fmt, category, visuals=VISUAL_CHOICES[0], progress=gr.Progress()):
+def run(topic, duration, fmt, category, visuals=None, progress=gr.Progress()):
     if not topic or not topic.strip():
         raise gr.Error("Please type a topic first.")
     progress(0.0, desc="Starting…")
     cat = None if category in (None, "", "Auto") else category
-    vis = "procedural" if (visuals or "").startswith("Cartoon") else "auto"
+    v = visuals or default_visual()
+    vis = "procedural" if v.startswith("Cartoon") else ("video" if v.startswith("Real") else "auto")
     r = generate(topic, _dur(duration), _fmt(fmt), cat, progress=lambda p, m: progress(p, desc=m), visuals=vis)
     if not r.video:
         raise gr.Error(f"Generation failed: {r.error}")
@@ -159,7 +178,17 @@ def build() -> gr.Blocks:
                             fmt = gr.Dropdown(FORMAT_CHOICES, value="Auto", label="Format")
                             category = gr.Dropdown(["Auto"] + list(categories.PROFILES), value="Auto",
                                                    label="Category override")
-                        visuals = gr.Radio(VISUAL_CHOICES, value=VISUAL_CHOICES[0], label="Visuals")
+                        visuals = gr.Radio(VISUAL_CHOICES, value=default_visual(), label="Visuals")
+                    with gr.Accordion("🎥 Real video clips: paste your free key here (one time)",
+                                      open=False):
+                        gr.Markdown("Get a free key: sign up at **pixabay.com**, then open "
+                                    "**pixabay.com/api/docs/** — your key is shown in green next to `key`. "
+                                    "It is saved only on this computer.")
+                        with gr.Row():
+                            pixabay_box = gr.Textbox(label="Pixabay key", type="password")
+                            pexels_box = gr.Textbox(label="Pexels key (optional)", type="password")
+                        save_btn = gr.Button("Save key")
+                        key_msg = gr.Markdown()
                     go = gr.Button("🎬 GENERATE VIDEO", variant="primary", elem_id="gen")
                     gr.Examples(EXAMPLES, inputs=[topic], label="Try one")
                 with gr.Column(scale=4):
@@ -193,6 +222,7 @@ def build() -> gr.Blocks:
                         "(`ANTHROPIC_API_KEY`, `AVS_LLM`, `AVS_OLLAMA_MODEL`, `AVS_IMAGES`, `AVS_TTS`, ...).")
 
         topic.change(detect_preview, topic, detected)
+        save_btn.click(save_keys, [pixabay_box, pexels_box], [pixabay_box, pexels_box, key_msg, visuals])
         go.click(run, [topic, duration, fmt, category, visuals],
                  [video, thumb, summary, title, desc, tags, script, qc_md, files, hist], concurrency_limit=1,
                  show_progress_on=[video])
