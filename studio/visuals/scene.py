@@ -251,7 +251,7 @@ class SceneRenderer:
                 bob = math.sin(t * 2.4) * sz * 0.04
                 rot = math.sin(t * 1.7) * 4
                 im = im.rotate(rot, resample=Image.BICUBIC, expand=True)
-                low = 0.62 if self.v.kind == "stat" else 0.565  # stat cards are taller
+                low = {"stat": 0.62, "title": 0.62}.get(self.v.kind, 0.565)  # keep clear of headline + underline
                 cx, cy = (self.W / 2, self.H * low) if self.portrait else (self.W * 0.82, self.H * 0.66)
                 paste_center(out, im, cx, cy + bob)
         v = self.v

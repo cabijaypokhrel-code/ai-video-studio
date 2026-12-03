@@ -28,12 +28,13 @@ def _field(block: str, names: str) -> str:
     if not m:
         return ""
     val = " ".join(m.group(1).split())
-    return val.strip().strip('"“”\'').strip()
+    val = re.sub(r"\*\*|__|`|^#+\s*", "", val)  # markdown formatting from pasted scripts
+    return val.strip().strip('"“”\'*').strip()
 
 
 def _header(text: str, names: str) -> str:
     m = re.search(rf"(?im)^[ \t*#\-]*(?:{names})\s*:\s*(.+)$", text)
-    return m.group(1).strip().strip('"“”') if m else ""
+    return re.sub(r"\*\*|__|`", "", m.group(1)).strip().strip('"“”*').strip() if m else ""
 
 
 def _complete(narr: str) -> str:
@@ -150,8 +151,6 @@ def parse(text: str) -> dict:
             kind, text_ = "title", ots
         else:
             kind, text_ = "icon", ""
-        sub = re.sub(r"(?i)^(scene|shot|part)\s*\d+\s*[–—:\-]*\s*", "", head)
-        sub = re.sub(r"\(.*?\)", "", sub).strip(" –—-:")
         scenes.append({
             "narration": narr,
             # a long on-screen text is shown as the card itself; short ones also as a sticker
@@ -159,7 +158,7 @@ def parse(text: str) -> dict:
             "visual": {"kind": kind, "setting": _setting(desc, prof.default_settings[0]),
                        "characters": ["c1"] if person else [], "expression": "thinking" if i == 1 else "happy",
                        "action": "type" if re.search(r"computer|typing|working", desc.lower()) else "talk",
-                       "props": props, "text": text_, "subtext": sub[:40] if kind != "character" else "",
+                       "props": props, "text": text_, "subtext": "",  # never show the script's scene headings
                        "camera": cams[i % len(cams)], "image_prompt": visual},
             "sfx": ["impact"] if i == 0 else (["whoosh"] if i % 2 else ["swoosh"]),
         })

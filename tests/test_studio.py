@@ -239,3 +239,15 @@ def test_place_name_alone_is_not_an_economy_video(monkeypatch):
 def test_plain_topic_is_not_a_script():
     from studio import script_parser
     assert not script_parser.is_script("A funny cat working in an office.")
+
+
+def test_markdown_script_has_no_scene_labels(monkeypatch):
+    monkeypatch.setattr(planner, "available_llms", lambda: [])
+    md = "\n".join(("**" + l + "**") if l.startswith("Scene") else
+                   l.replace("Visual:", "**Visual:**").replace("Voiceover:", "**Voiceover:**")
+                    .replace("On-screen text:", "**On-screen text:**") for l in SCRIPT.split("\n"))
+    p = planner.plan_video(md)
+    assert p.writer == "your-script" and len(p.scenes) == 2
+    for s in p.scenes:
+        assert "scene" not in s.visual.subtext.lower() and "*" not in s.visual.text + s.on_screen_text + s.narration
+    assert p.scenes[0].visual.text == "THE STORY OF BITCOIN"
