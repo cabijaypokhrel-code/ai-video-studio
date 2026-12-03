@@ -31,14 +31,14 @@ class Look:
         self.hair = hex2rgb(ch.palette.get("hair") or r.choice(HAIR))
         self.shirt = hex2rgb(ch.palette.get("shirt") or r.choice(SHIRT))
         self.pants = shade(r.choice(["#1F2937", "#334155", "#3F3F46", "#1E3A8A"]), 0)
-        self.hair_style = r.choice(["short", "long", "bun", "spiky", "curly", "side"])
+        self.hair_style = ch.palette.get("hair_style") or r.choice(["short", "long", "bun", "spiky", "curly", "side"])
         role = (ch.role or "").lower()
         self.suit = any(k in role for k in ("boss", "ceo", "manager", "anchor", "lawyer", "banker", "president"))
         self.jacket = shade(r.choice(["#1F2937", "#111827", "#374151", "#1E3A5F"]), 0)
         self.acc = list(ch.accessories)
         if self.suit and "tie" not in self.acc and "bowtie" not in self.acc:
             self.acc.append("tie")
-        if "bald" in role or ("boss" in role and r.random() < 0.5):
+        if not ch.palette.get("hair_style") and ("bald" in role or ("boss" in role and r.random() < 0.5)):
             self.hair_style = "bald"
         self.fur, self.fur2 = (hex2rgb(c) for c in r.choice(FUR if ch.kind == "cat" else DOGFUR))
         self.metal, self.led = (hex2rgb(c) for c in r.choice(ROBO))
@@ -375,8 +375,8 @@ SPRITE_RATIO = 0.82  # width / height
 
 @lru_cache(maxsize=512)
 def _render(key: tuple, height: int) -> Image.Image:
-    ch_id, name, kind, role, acc, expr, mouth, blink, pose = key
-    ch = Character(id=ch_id, name=name, kind=kind, role=role, accessories=list(acc))
+    ch_id, name, kind, role, acc, pal, expr, mouth, blink, pose = key
+    ch = Character(id=ch_id, name=name, kind=kind, role=role, accessories=list(acc), palette=dict(pal))
     L = Look(ch)
     s = 2
     w, h = int(height * SPRITE_RATIO), int(height)
@@ -394,7 +394,8 @@ def _render(key: tuple, height: int) -> Image.Image:
 
 
 def sprite(ch: Character, height: int, expr="neutral", mouth=0, blink=False, pose="down") -> Image.Image:
-    key = (ch.id, ch.name, ch.kind, ch.role, tuple(ch.accessories), expr, int(mouth), bool(blink), pose)
+    key = (ch.id, ch.name, ch.kind, ch.role, tuple(ch.accessories), tuple(sorted(ch.palette.items())),
+           expr, int(mouth), bool(blink), pose)
     return _render(key, int(height))
 
 

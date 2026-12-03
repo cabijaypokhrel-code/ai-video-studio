@@ -140,6 +140,16 @@ _p(key="cinematic", label="Cinematic storytelling", default_duration=50, default
    tone="epic, dramatic, trailer-like, weighty pauses",
    keywords={"cinematic": 4, "epic": 3, "trailer": 4, "dramatic": 3, "apocalypse": 3, "war of": 2,
              "film": 2, "movie": 2})
+_p(key="romance", label="Love story & romance", default_duration=45, default_format="shorts",
+   music_mood="romance", voice="af_heart", voice_speed=0.95,
+   palette=("#2B0F1E", "#FF5C8A", "#FFC2D1", "#FFE5EC", "#FFFFFF"),
+   caption_style="cinematic", transitions=("crossfade", "dip", "crossfade"), overlay="grain",
+   sfx_density=0.3, pause=0.45, default_settings=("city", "home", "beach"),
+   hashtags=("#lovestory", "#love", "#romance", "#couplegoals", "#story"),
+   tone="warm, romantic, gentle humour, emotional build to a sweet ending",
+   keywords={"love": 4, "romanc": 4, "romantic": 4, "crush": 3, "valentine": 4, "wedding": 3, "propos": 3,
+             "girlfriend": 3, "boyfriend": 3, "couple": 3, "dating": 3, "soulmate": 4, "first date": 4,
+             "marriage": 3, "honeymoon": 3, "sweetheart": 3})
 _p(key="cartoon", label="Animated characters & cartoons", default_duration=40, default_format="shorts",
    music_mood="comedy", voice="af_sky", voice_speed=1.05,
    palette=("#FFE066", "#F25F5C", "#247BA0", "#70C1B3", "#50514F"),

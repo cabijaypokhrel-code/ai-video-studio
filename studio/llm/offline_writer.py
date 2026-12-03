@@ -18,6 +18,15 @@ WPS = 3.0  # spoken words/second at speed 1.0 incl. sentence gaps (measured on K
 
 def _gerund_to_inf(phrase: str) -> str:
     words = phrase.split()
+    if words and not words[0].endswith("ing"):  # "becomes a pilot" -> "become a pilot"
+        w = words[0]
+        if w.endswith("ies") and len(w) > 4:
+            words[0] = w[:-3] + "y"
+        elif w.endswith(("ches", "shes", "sses", "xes", "oes")):
+            words[0] = w[:-2]
+        elif w.endswith("s") and not w.endswith("ss"):
+            words[0] = w[:-1]
+        return " ".join(words)
     for i, w in enumerate(words):
         if w.endswith("ing") and len(w) > 4:
             stem = w[:-3]
@@ -64,7 +73,7 @@ def _fit(beats: list[dict], target_words: int) -> list[dict]:
 # ----------------------------------------------------------------------------- comedy
 def comedy(t: TopicInfo, words: int, rnd: random.Random) -> dict:
     kind = t.protagonist_kind
-    name = pick_name(kind, t.seed)
+    name = t.names[0] if t.names else pick_name(kind, t.seed)
     hero = {"id": "c1", "name": name, "kind": kind, "role": t.role or ("office worker" if kind == "human" else ""),
             "accessories": ["glasses"] if t.role in ("accountant", "programmer", "developer", "lawyer") else []}
     boss = {"id": "c2", "name": "The Boss", "kind": "human", "role": "boss", "accessories": ["tie"]}
@@ -176,7 +185,7 @@ def comedy_news(t: TopicInfo, words: int, rnd: random.Random) -> dict:
 # ----------------------------------------------------------------------------- story / cinematic / cartoon
 def story(t: TopicInfo, words: int, rnd: random.Random, cinematic=False) -> dict:
     kind = t.protagonist_kind
-    name = pick_name(kind, t.seed)
+    name = t.names[0] if t.names else pick_name(kind, t.seed)
     hero = {"id": "c1", "name": name, "kind": kind, "role": t.role, "accessories": []}
     goal = _gerund_to_inf(t.activity) if t.activity else ("find the truth about " + t.core)
     year = 2040 + t.seed % 60 if kind == "robot" or t.mentions_ai else None
@@ -471,10 +480,56 @@ def make_title(t: TopicInfo, category: str, duration: float) -> str:
     return f"{_tc(core)}, Explained Simply"
 
 
+def romance(t: TopicInfo, words: int, rnd: random.Random, funny: bool = False) -> dict:
+    names = (t.names + [pick_name("human", t.seed), pick_name("human", t.seed + 3)])[:2]
+    if names[0] == names[1]:
+        names[1] = pick_name("human", t.seed + 5)
+    A, B = names
+    c1 = {"id": "c1", "name": A, "kind": "human", "role": "", "accessories": [],
+          "palette": {"shirt": "#3B82F6", "hair_style": "side"}}
+    c2 = {"id": "c2", "name": B, "kind": "human", "role": "", "accessories": ["scarf"],
+          "palette": {"shirt": "#FF5C8A", "hair_style": "long", "hair": "#4A2C1A"}}
+    beats = [
+        S(f"Some love stories begin with fireworks. The story of {A} and {B} began with a spilled cup of coffee.",
+          kind="title", setting="city", text=f"{A} & {B}", subtext="a love story", sfx=["rise"]),
+        S(f"{A} was running late, as always. {B} was reading the same book for the third time. "
+          f"Then, crash. Coffee everywhere.", setting="home", chars=["c1", "c2"], expr="surprised",
+          action="shake", props=["coffee", "book"], sfx=["boing" if funny else "impact"]),
+        S("Their eyes met for exactly two seconds. Long enough for everything to change.",
+          setting="home", chars=["c1", "c2"], expr="happy", action="idle", props=["heart"], ots="2 SECONDS",
+          sfx=["ding"]),
+        S(f"{A} came back to the same café every single day for a week, pretending to love bitter black coffee.",
+          setting="home", chars=["c1"], expr="smug", action="talk", props=["coffee", "clock"], ots="DAY 7",
+          sfx=["tick"], core=False),
+        S(f"On the seventh day, {B} smiled and said, you know, you can just ask me out.",
+          setting="home", chars=["c2"], expr="smug", action="talk", props=["heart"], sfx=["pop"]),
+        S(f"So {A} did. One date became two. Two became every weekend. The city suddenly felt brighter.",
+          setting="city", chars=["c1", "c2"], expr="happy", action="walk", props=["heart"], sfx=["swoosh"],
+          core=False),
+        S(f"But life had other plans. A new job took {B} to a city far away.", setting="night",
+          chars=["c2"], expr="sad", action="idle", props=["phone"], ots="GOODBYE?", sfx=["impact"]),
+        S("Months passed. Late night calls. Two time zones. One heart.", setting="night",
+          chars=["c1"], expr="sad", action="idle", props=["phone", "clock"], sfx=[], core=False),
+        S(f"Then one rainy evening, {B} opened the door, and there stood {A}, holding a cup of terrible coffee.",
+          setting="night", chars=["c1", "c2"], expr="surprised", action="idle", props=["coffee", "heart"],
+          sfx=["ding"]),
+        S(f"Some people search the whole world for love. {A} and {B} found it in a spilled cup of coffee.",
+          setting="beach", chars=["c1", "c2"], expr="happy", action="celebrate", props=["heart"],
+          sfx=["applause"] if funny else ["rise"]),
+        S("Tag someone who would cross a city for you.", kind="title", setting="beach",
+          text="Tag your person", subtext="", ots="", sfx=["pop"]),
+    ]
+    return {"concept": f"A warm love story about {A} and {B}: a clumsy first meeting, distance, and a reunion.",
+            "characters": [c1, c2], "scenes": _fit(beats, words), "hook": beats[0]["narration"],
+            "thumbnail_text": f"{A} & {B}".upper(), "title": f"{A} & {B}: A Love Story" + (" 😂" if funny else " ❤️")}
+
+
 def write(t: TopicInfo, category: str, duration: float, speed: float) -> dict:
     rnd = random.Random(t.seed)
     words = int(duration * WPS * speed)
-    if category == "comedy":
+    if category == "romance" or (t.romance and category in ("comedy", "story", "cinematic", "cartoon")):
+        plan = romance(t, words, rnd, funny=category == "comedy")
+    elif category == "comedy":
         plan = comedy(t, words, rnd)
     elif category in ("story", "cinematic", "cartoon"):
         plan = story(t, words, rnd, cinematic=category == "cinematic")

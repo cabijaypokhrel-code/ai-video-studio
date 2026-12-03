@@ -79,7 +79,9 @@ def sanitize(raw: dict, topic: str, category: str, fmt: str, duration: float) ->
     for i, c in enumerate(raw.get("characters") or []):
         chars.append(Character(id=str(c.get("id") or f"c{i + 1}"), name=str(c.get("name") or f"Character {i + 1}")[:24],
                                kind=_pick(c.get("kind"), vocab.CHARACTER_KINDS, "human"), role=str(c.get("role") or ""),
-                               accessories=_subset(c.get("accessories"), vocab.ACCESSORIES)))
+                               accessories=_subset(c.get("accessories"), vocab.ACCESSORIES),
+                               palette={k: str(v) for k, v in (c.get("palette") or {}).items()
+                                        if k in ("skin", "hair", "shirt", "hair_style") and isinstance(v, str)}))
     ids = {c.id for c in chars}
     scenes = []
     for i, s in enumerate(raw.get("scenes") or []):

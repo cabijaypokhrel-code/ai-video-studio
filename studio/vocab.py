@@ -14,5 +14,5 @@ SFX = ["whoosh", "pop", "boing", "ding", "cash", "scratch", "typing", "impact", 
        "laugh", "beep", "glitch", "tick", "applause"]
 TRANSITIONS = ["crossfade", "slide", "zoom", "whip", "flash", "glitch", "cut", "dip"]
 CAMERAS = ["slow_zoom_in", "slow_zoom_out", "pan_left", "pan_right", "static", "punch_in"]
-MUSIC_MOODS = ["comedy", "cinematic", "corporate", "news", "inspire", "curious", "documentary",
+MUSIC_MOODS = ["romance", "comedy", "cinematic", "corporate", "news", "inspire", "curious", "documentary",
                "tech", "travel", "epic", "calm", "upbeat"]

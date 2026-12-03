@@ -60,6 +60,8 @@ class TopicInfo:
     mentions_ai: bool = False
     seed: int = 0
     keywords: list[str] = field(default_factory=list)
+    names: list[str] = field(default_factory=list)   # character names the user gave ("Aakash", "Strawberry")
+    romance: bool = False
 
     def title_case(self) -> str:
         small = {"a", "an", "the", "of", "in", "on", "and", "or", "to", "for", "who", "at", "by", "with"}
@@ -116,7 +118,34 @@ def analyse(topic: str) -> TopicInfo:
     return TopicInfo(raw=raw, subject=subj, core=core, protagonist_kind=kind, role=role, activity=activity,
                      list_count=max(0, min(n, 10)), list_noun=noun, place=place.title() if place else "",
                      mentions_ai=bool(re.search(r"\b(ai|a\.i\.|artificial intelligence|chatgpt|robot)\b", low)),
-                     seed=seed_for(raw), keywords=words[:8])
+                     seed=seed_for(raw), keywords=words[:8], names=extract_names(raw),
+                     romance=bool(ROMANCE.search(low)))
+
+
+ROMANCE = re.compile(r"love|romanc|romantic|crush|valentine|wedding|propos|girlfriend|boyfriend|couple|dating|"
+                     r"first date|soulmate|sweetheart|marriage|honeymoon")
+_NOT_NAMES = {"a", "an", "the", "my", "his", "her", "their", "our", "your", "two", "love", "story", "video", "funny",
+              "short", "cat", "dog", "robot", "boy", "girl", "man", "woman", "people", "friends", "family", "life",
+              "money", "time", "work", "office", "school", "world", "me", "him", "them", "us", "it", "this", "that"}
+
+
+def extract_names(text: str) -> list[str]:
+    """Names the user typed, e.g. 'love story of aakash and strawberry' -> ['Aakash', 'Strawberry']."""
+    out: list[str] = []
+    m = re.search(r"\b(?:of|about|between|with|for|starring)\s+([A-Za-z][\w'-]{1,20})\s*(?:and|&|\+|x)\s*"
+                  r"([A-Za-z][\w'-]{1,20})\b", text, re.I)
+    if m:
+        out = [m.group(1), m.group(2)]
+    else:
+        m = re.search(r"\b(?:named|called)\s+([A-Za-z][\w'-]{1,20})", text, re.I)
+        if m:
+            out = [m.group(1)]
+        else:  # Capitalised words that are not the first word (e.g. "a story about Aakash")
+            for w in re.findall(r"(?<!^)(?<![.!?]\s)\b([A-Z][a-z]{2,20})\b", text.strip()):
+                if w.lower() not in _NOT_NAMES and w not in out and w.lower() not in PLACES:
+                    out.append(w)
+    names = [n[:1].upper() + n[1:] for n in out if n.lower() not in _NOT_NAMES]
+    return names[:2]
 
 
 def pick_name(kind: str, seed: int) -> str:

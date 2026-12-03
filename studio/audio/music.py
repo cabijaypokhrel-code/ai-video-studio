@@ -25,6 +25,7 @@ MOODS = {
     "tech": (110, 57, "minor", [0, 5, 6, 4], ["arp", "pad", "bass", "kick", "clap", "hats"]),
     "travel": (116, 64, "major", [0, 4, 5, 3], ["pluck_chords", "bass", "kick", "clap", "hats", "pluck_melody"]),
     "calm": (80, 60, "major", [0, 4, 5, 3], ["piano", "pad_soft", "bass_long"]),
+    "romance": (72, 65, "major", [0, 5, 3, 4], ["piano", "strings", "bass_long", "piano_sparse"]),
 }
 SCALES = {"major": [0, 2, 4, 5, 7, 9, 11], "minor": [0, 2, 3, 5, 7, 8, 10], "dorian": [0, 2, 3, 5, 7, 9, 10]}
 

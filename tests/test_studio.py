@@ -251,3 +251,22 @@ def test_markdown_script_has_no_scene_labels(monkeypatch):
     for s in p.scenes:
         assert "scene" not in s.visual.subtext.lower() and "*" not in s.visual.text + s.on_screen_text + s.narration
     assert p.scenes[0].visual.text == "THE STORY OF BITCOIN"
+
+
+@pytest.mark.parametrize("topic", ["lovestory of aakash and strawberry", "love story of Aakash and Strawberry",
+                                   "funny love story of aakash and strawberry"])
+def test_love_story_uses_given_names(topic, monkeypatch):
+    monkeypatch.setattr(planner, "available_llms", lambda: [])
+    p = planner.plan_video(topic)
+    assert [c.name for c in p.characters] == ["Aakash", "Strawberry"]
+    script = p.full_script()
+    assert "Aakash" in script and "Strawberry" in script
+    assert not any(n in script for n in ("Anita", "Linda", "Dave", "office"))
+    assert p.category in ("romance", "comedy")
+
+
+def test_names_extraction():
+    from studio.topic import extract_names
+    assert extract_names("a story about Aakash who becomes a pilot") == ["Aakash"]
+    assert extract_names("A funny cat working in an office.") == []
+    assert extract_names("a dog named biscuit") == ["Biscuit"]
