@@ -65,11 +65,10 @@ echo   [4/4] Checking the voice model...
 if errorlevel 1 goto :fail
 
 echo.
-echo   Opening http://127.0.0.1:7860 in your browser...
+echo   Your browser will open the studio in a moment...
 echo   Keep this window open while you use the studio. Close it to stop.
 echo   Your videos are saved in the "outputs" folder next to this file.
 echo.
-start "" cmd /c "timeout /t 25 >nul & start http://127.0.0.1:7860"
 ".venv\Scripts\python.exe" app.py
 pause
 exit /b

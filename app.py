@@ -214,14 +214,32 @@ def ensure_models():
         logging.warning("could not download Kokoro voice model: %s", e)
 
 
+def free_port(host: str, start: int, tries: int = 30) -> int:
+    """First port from `start` that can be bound (another studio copy or Windows may hold 7860)."""
+    import socket
+    for port in range(start, start + tries):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            try:
+                s.bind((host, port))
+                return port
+            except OSError:
+                continue
+    return start
+
+
 if __name__ == "__main__":
     settings.ensure_dirs()
     ensure_models()
     on_space = bool(os.environ.get("SPACE_ID") or os.environ.get("CODESPACES"))
     password = os.environ.get("AVS_PASSWORD", "").strip()
+    host = os.environ.get("AVS_HOST", "0.0.0.0" if on_space else "127.0.0.1")
+    port = free_port(host, int(os.environ.get("AVS_PORT", "7860")))
+    if port != int(os.environ.get("AVS_PORT", "7860")):
+        print(f"Port 7860 is busy (another copy may be running) - using http://127.0.0.1:{port}")
     build().queue(default_concurrency_limit=1, max_size=10).launch(
-        server_name=os.environ.get("AVS_HOST", "0.0.0.0" if on_space else "127.0.0.1"),
-        server_port=int(os.environ.get("AVS_PORT", "7860")),
+        server_name=host,
+        server_port=port,
+        inbrowser=not on_space,  # opens the right address even when 7860 was busy
         auth=(os.environ.get("AVS_USERNAME", "studio"), password) if password else None,
         share=os.environ.get("AVS_SHARE", "").lower() in ("1", "true", "yes"),
         allowed_paths=[str(settings.output_dir)], theme=gr.themes.Soft(primary_hue="indigo"), css=CSS)
