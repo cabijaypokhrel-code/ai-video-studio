@@ -289,7 +289,7 @@ def finance(t: TopicInfo, words: int, rnd: random.Random) -> dict:
     low = t.core.lower()
     compounding = [{"label": "Start", "value": 10000}, {"label": "10 yrs", "value": 21589},
                    {"label": "20 yrs", "value": 46610}, {"label": "30 yrs", "value": 100627}]
-    if "econom" in low or "gdp" in low or t.place:
+    if "econom" in low or "gdp" in low:
         place = t.place or "this economy"
         drivers = [("Services and tourism", "Visitors, hotels, airlines and restaurants create jobs fast and bring in "
                     "foreign currency.", "mountains"),

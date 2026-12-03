@@ -92,7 +92,8 @@ def stat(frame, t, text, sub, accent):
     W, H = frame.size
     m = _num(text)
     shown = text
-    if m:  # count-up animation for numbers
+    is_year = bool(m and re.fullmatch(r"(1[5-9]|20)\d\d", m.group(1)))
+    if m and not is_year:  # count-up animation for numbers (years stay as they are)
         raw = m.group(1).replace(",", "")
         try:
             v = float(raw)
@@ -252,9 +253,13 @@ def news_lower_third(frame, t, headline, tag, accent, live=True):
 
 def sticker(text: str, W: int, accent: str, tilt: float = -4) -> Image.Image:
     """A punchy on-screen text sticker (e.g. 'PLOT TWIST')."""
-    f = font("black", int(W * 0.075))
+    size = int(W * 0.075)
+    f = font("black", size)
+    while f.getlength(text) > W * 0.82 and size > W * 0.035:  # shrink long texts to fit the frame
+        size = int(size * 0.92)
+        f = font("black", size)
     tw = int(f.getlength(text)) + int(W * 0.07)
-    th = int(W * 0.12)
+    th = int(size * 1.6)
     im = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     acc = hex2rgb(accent)

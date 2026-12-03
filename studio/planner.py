@@ -6,7 +6,7 @@ import json
 import logging
 import re
 
-from . import categories, vocab
+from . import categories, script_parser, vocab
 from .llm import offline_writer
 from .llm.providers import available_llms
 from .models import Character, Scene, VideoPlan, Visual
@@ -139,6 +139,18 @@ def plan_video(topic: str, duration: float | None = None, fmt: str | None = None
     topic = topic.strip()
     if not topic:
         raise ValueError("Please enter a topic")
+    if script_parser.is_script(topic):  # the user wrote the script: follow it exactly
+        parsed = script_parser.parse(topic)
+        if parsed["raw"]["scenes"]:
+            cat = categories.normalize(category) if category and category != "auto" else parsed["category"]
+            prof = categories.PROFILES[cat]
+            dur = float(duration or parsed["duration"] or 0) or \
+                max(15.0, len(" ".join(s["narration"] for s in parsed["raw"]["scenes"]).split()) / 2.7)
+            f = fmt if fmt in ("shorts", "youtube") else (parsed["format"] or ("youtube" if dur > 75 else "shorts"))
+            plan = sanitize(parsed["raw"], parsed["topic"], cat, f, dur)
+            plan.writer = "your-script"
+            log.info("using the user's script: %d scenes, category=%s, %.0fs, %s", len(plan.scenes), cat, dur, f)
+            return plan
     info = analyse(topic)
     detected, scores = categories.detect(topic)
     cat = categories.normalize(category) if category and category != "auto" else detected

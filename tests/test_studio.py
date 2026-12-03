@@ -192,3 +192,50 @@ def test_end_to_end_render(tmp_path, monkeypatch):
     names = {p.name for p in (tmp_path).rglob("*") if p.is_file()}
     for f in ("video.mp4", "thumbnail.jpg", "subtitles.srt", "script.md", "metadata.json", "qc_report.json"):
         assert f in names
+
+
+SCRIPT = '''AI VIDEO GENERATION PROMPT: THE HISTORY OF BITCOIN
+Video Title: Bitcoin: From Zero to a Global Financial Revolution
+Duration: 60 Seconds
+Format: YouTube Shorts (9:16 Vertical, 1080 x 1920)
+Style: Cinematic, futuristic, documentary
+Scene 1 – The Hook (0–5 seconds)
+Visual: A glowing golden Bitcoin spinning in a dark digital universe.
+Voiceover:
+"What if I told you that a mysterious person created money that needed no bank?"
+On-screen text: "THE STORY OF BITCOIN"
+Scene 2 – The Beginning (5–13 seconds)
+Visual: A mysterious anonymous figure working on a computer in New York.
+Voiceover:
+"In 2008, someone using the name Satoshi Nakamoto published a revolutionary idea."
+On-screen text: "2008 – THE REVOLUTION BEGINS"
+Scene 3 – The Future
+Visual: A futuristic Earth.
+Voiceover:
+"From an anonymous idea to a worldwide financial
+'''
+
+
+def test_user_script_is_followed(monkeypatch):
+    monkeypatch.setattr(planner, "available_llms", lambda: [])
+    p = planner.plan_video(SCRIPT)
+    assert p.writer == "your-script"
+    assert p.title == "Bitcoin: From Zero to a Global Financial Revolution"
+    assert p.target_duration == 60 and p.format == "shorts"
+    assert [s.narration for s in p.scenes] == [
+        "What if I told you that a mysterious person created money that needed no bank?",
+        "In 2008, someone using the name Satoshi Nakamoto published a revolutionary idea."]  # cut-off scene dropped
+    assert p.scenes[0].visual.text == "THE STORY OF BITCOIN" and p.scenes[0].visual.setting == "space"
+    assert p.scenes[1].visual.kind == "character" and p.scenes[1].on_screen_text == "2008 – THE REVOLUTION BEGINS"
+    assert "economy" not in " ".join(s.narration for s in p.scenes).lower()
+
+
+def test_place_name_alone_is_not_an_economy_video(monkeypatch):
+    monkeypatch.setattr(planner, "available_llms", lambda: [])
+    p = planner.plan_video("Best street food in New York for investors on a budget")
+    assert "economy" not in p.full_script().lower()
+
+
+def test_plain_topic_is_not_a_script():
+    from studio import script_parser
+    assert not script_parser.is_script("A funny cat working in an office.")

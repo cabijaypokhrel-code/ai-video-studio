@@ -62,6 +62,14 @@ def system_status() -> str:
 def detect_preview(topic: str) -> str:
     if not topic.strip():
         return ""
+    from studio import script_parser
+    if script_parser.is_script(topic):
+        p = script_parser.parse(topic)
+        n = len(p["raw"]["scenes"])
+        prof = categories.PROFILES[p["category"]]
+        return (f"📝 **Your script detected:** {n} scenes · *{p['topic']}* · {prof.label} · "
+                f"{(str(int(p['duration'])) + 's') if p['duration'] else 'auto length'} · "
+                f"{'16:9' if p['format'] == 'youtube' else '9:16'} — your voiceover lines will be used word for word.")
     cat, _ = categories.detect(topic)
     p = categories.PROFILES[cat]
     dur = categories.parse_duration(topic) or p.default_duration

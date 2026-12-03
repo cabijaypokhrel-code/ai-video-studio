@@ -106,7 +106,7 @@ def generate(topic: str, duration: float | None = None, fmt: str | None = None, 
         prog(0.02, "Understanding the topic and writing the script…")
         plan = plan_video(topic, duration, fmt, category)
         prof = categories.PROFILES[plan.category]
-        folder = library.new_job_dir(topic)
+        folder = library.new_job_dir(plan.topic)
         work = folder / "_work"
         work.mkdir(exist_ok=True)
         prog(0.1, f"Category: {prof.label} · {len(plan.scenes)} scenes · writer: {plan.writer}")
