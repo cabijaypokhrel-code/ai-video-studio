@@ -86,8 +86,51 @@ def _layout(plan: VideoPlan, clips, lead_in: float = 0.12, tail: float = 0.7) ->
     return round(total, 3)
 
 
+def _fetch_images(plan: VideoPlan, provider, size, work: Path, seed: int) -> int:
+    """One AI image per scene. Failed scenes are retried once; any still missing reuse the
+    nearest AI image (same characters preferred) so a video never mixes photos with cartoons.
+    Returns how many images were freshly generated (0 = service unavailable: cartoon art)."""
+    import time
+    scenes = plan.scenes
+    made: dict[int, str] = {}
+
+    def attempt(i: int) -> bool:
+        out = work / f"img_{i:02d}.png"
+        try:
+            provider.generate(providers.scene_prompt(plan, scenes[i]), size, out, seed)
+            made[i] = str(out)
+            return True
+        except Exception as e:
+            log.warning("AI image for scene %d failed (%s)", i + 1, e)
+            return False
+
+    fails_in_row = 0
+    for i in range(len(scenes)):
+        if fails_in_row >= 3 and not made:  # service clearly unavailable
+            break
+        fails_in_row = 0 if attempt(i) else fails_in_row + 1
+    missing = [i for i in range(len(scenes)) if i not in made]
+    if made and missing:
+        time.sleep(8)
+        for i in missing:
+            attempt(i)
+    if not made:
+        return 0
+    for i, sc in enumerate(scenes):
+        if i in made:
+            sc.image_path = made[i]
+            continue
+        chars = set(sc.visual.characters)
+        best = min(made, key=lambda j: (0 if chars and chars & set(scenes[j].visual.characters) else 1, abs(j - i)))
+        sc.image_path = made[best]
+        sc.visual.camera = "pan_left" if scenes[best].visual.camera != "pan_left" else "pan_right"
+        log.info("scene %d reuses the AI image of scene %d", i + 1, best + 1)
+    return len(made)
+
+
 def generate(topic: str, duration: float | None = None, fmt: str | None = None, category: str | None = None,
-             progress: Progress | None = None, workers: int | None = None) -> Result:
+             progress: Progress | None = None, workers: int | None = None, visuals: str | None = None) -> Result:
+    """visuals: None/"auto" = AI images with cartoon fallback, "procedural" = cartoon only."""
     t_start = time.time()
     settings.ensure_dirs()
     notes: list[str] = []
@@ -110,6 +153,13 @@ def generate(topic: str, duration: float | None = None, fmt: str | None = None, 
         work = folder / "_work"
         work.mkdir(exist_ok=True)
         prog(0.1, f"Category: {prof.label} · {len(plan.scenes)} scenes · writer: {plan.writer}")
+
+        # ---- AI images in the background while the narration is voiced
+        from concurrent.futures import ThreadPoolExecutor
+        provider = providers.get_provider(visuals)
+        img_pool = ThreadPoolExecutor(max_workers=1) if provider else None
+        img_future = img_pool.submit(_fetch_images, plan, provider, FORMATS[plan.format]["size"], work,
+                                     seed_for(topic) % 100000) if provider else None
 
         # ---- voice + duration fit
         speed = plan.voice_speed
@@ -139,18 +189,16 @@ def generate(topic: str, duration: float | None = None, fmt: str | None = None, 
             env = _envelope_per_frame(np.concatenate([np.zeros(int(lead * tts.SR), np.float32), r.audio]), fps)
             envelopes.append(env)
 
-        # ---- optional AI images
-        provider = providers.get_provider()
-        if provider:
-            for i, sc in enumerate(plan.scenes):
-                prog(0.45 + 0.1 * i / len(plan.scenes), f"Generating image {i + 1}/{len(plan.scenes)} ({provider.name})")
-                try:
-                    out = work / f"img_{i:02d}.png"
-                    provider.generate(providers.scene_prompt(plan, sc), size, out, seed_for(topic) + i)
-                    sc.image_path = str(out)
-                except Exception as e:
-                    log.warning("image provider failed for scene %d (%s) – using procedural art", i, e)
-                    sc.image_path = ""
+        n_images = 0
+        if img_future:
+            prog(0.47, "Finishing AI images for each scene…")
+            try:
+                n_images = img_future.result(timeout=600)
+            except Exception as e:
+                log.warning("AI images unavailable (%s) – using cartoon art", e)
+            img_pool.shutdown(wait=False)
+            prog(0.53, f"AI images: {n_images} generated for {len(plan.scenes)} scenes" if n_images else
+                 "AI image service unavailable – using cartoon art")
 
         # ---- sound
         prog(0.55, "Composing music, placing sound effects, mixing…")
@@ -229,7 +277,8 @@ def generate(topic: str, duration: float | None = None, fmt: str | None = None, 
                 "category_label": prof.label, "format": plan.format, "resolution": f"{size[0]}x{size[1]}",
                 "duration": round(report.get("duration", total), 2), "topic": topic, "writer": plan.writer,
                 "voice": f"{'/'.join(sorted(engines))}:{plan.voice}", "music": f"procedural:{plan.music_mood}",
-                "images": provider.name if provider else "procedural"}
+                "images": (f"{provider.name} AI images ({n_images}/{len(plan.scenes)} scenes)"
+                           if provider and n_images else "procedural cartoon")}
         (folder / "metadata.json").write_text(json.dumps(meta, indent=1, ensure_ascii=False), encoding="utf-8")
         (folder / "title.txt").write_text(plan.title + "\n", encoding="utf-8")
         (folder / "description.txt").write_text(desc + "\n", encoding="utf-8")

@@ -187,7 +187,7 @@ def test_end_to_end_render(tmp_path, monkeypatch):
     from studio.pipeline import generate
     monkeypatch.setattr(settings, "output_dir", tmp_path)
     monkeypatch.setattr(planner, "available_llms", lambda: [])
-    r = generate("Funny AI-generated news.", duration=20, fmt="youtube")
+    r = generate("Funny AI-generated news.", duration=20, fmt="youtube", visuals="procedural")
     assert r.ok, r.qc
     names = {p.name for p in (tmp_path).rglob("*") if p.is_file()}
     for f in ("video.mp4", "thumbnail.jpg", "subtitles.srt", "script.md", "metadata.json", "qc_report.json"):
@@ -270,3 +270,37 @@ def test_names_extraction():
     assert extract_names("a story about Aakash who becomes a pilot") == ["Aakash"]
     assert extract_names("A funny cat working in an office.") == []
     assert extract_names("a dog named biscuit") == ["Biscuit"]
+
+
+def test_ai_images_fill_gaps_without_cartoons(tmp_path, monkeypatch):
+    from studio import pipeline
+    monkeypatch.setattr(planner, "available_llms", lambda: [])
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    p = planner.plan_video("lovestory of aakash and strawberry")
+
+    class Flaky:
+        name = "flaky"
+        calls = 0
+
+        def generate(self, prompt, size, out, seed):
+            Flaky.calls += 1
+            if Flaky.calls in (3, 5, 9, 11, 12, 13, 14):  # some scenes fail twice
+                raise RuntimeError("402")
+            Image.new("RGB", (64, 112), "pink").save(out)
+            return out
+    n = pipeline._fetch_images(p, Flaky(), (1080, 1920), tmp_path, 1)
+    assert n >= 1 and all(s.image_path for s in p.scenes)
+
+
+def test_ai_images_unavailable_means_cartoons(tmp_path, monkeypatch):
+    from studio import pipeline
+    monkeypatch.setattr(planner, "available_llms", lambda: [])
+    p = planner.plan_video("lovestory of aakash and strawberry")
+
+    class Down:
+        name = "down"
+
+        def generate(self, *a):
+            raise RuntimeError("offline")
+    assert pipeline._fetch_images(p, Down(), (1080, 1920), tmp_path, 1) == 0
+    assert not any(s.image_path for s in p.scenes)

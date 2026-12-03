@@ -29,7 +29,7 @@ class Settings:
     openai_model: str = field(default_factory=lambda: _env("AVS_OPENAI_MODEL", ""))
 
     # Image provider order. "auto" = procedural only unless an AI provider is enabled explicitly
-    image_provider: str = field(default_factory=lambda: _env("AVS_IMAGES", "procedural"))
+    image_provider: str = field(default_factory=lambda: _env("AVS_IMAGES", "auto"))
 
     # TTS provider: auto -> kokoro -> piper -> espeak
     tts_provider: str = field(default_factory=lambda: _env("AVS_TTS", "auto"))

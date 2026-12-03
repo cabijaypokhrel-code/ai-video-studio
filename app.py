@@ -34,6 +34,7 @@ EXAMPLES = [
 ]
 
 DURATIONS = ["Auto", "15 s", "30 s", "45 s", "60 s", "90 s", "2 min", "3 min"]
+VISUAL_CHOICES = ["AI images (free, needs internet)", "Cartoon drawings (works offline)"]
 FORMAT_CHOICES = ["Auto", "Shorts / TikTok / Reels (9:16, 1080×1920)", "YouTube (16:9, 1920×1080)"]
 
 
@@ -101,12 +102,13 @@ def history_rows():
     return rows
 
 
-def run(topic, duration, fmt, category, progress=gr.Progress()):
+def run(topic, duration, fmt, category, visuals=VISUAL_CHOICES[0], progress=gr.Progress()):
     if not topic or not topic.strip():
         raise gr.Error("Please type a topic first.")
     progress(0.0, desc="Starting…")
     cat = None if category in (None, "", "Auto") else category
-    r = generate(topic, _dur(duration), _fmt(fmt), cat, progress=lambda p, m: progress(p, desc=m))
+    vis = "procedural" if (visuals or "").startswith("Cartoon") else "auto"
+    r = generate(topic, _dur(duration), _fmt(fmt), cat, progress=lambda p, m: progress(p, desc=m), visuals=vis)
     if not r.video:
         raise gr.Error(f"Generation failed: {r.error}")
     m = r.metadata
@@ -157,6 +159,7 @@ def build() -> gr.Blocks:
                             fmt = gr.Dropdown(FORMAT_CHOICES, value="Auto", label="Format")
                             category = gr.Dropdown(["Auto"] + list(categories.PROFILES), value="Auto",
                                                    label="Category override")
+                        visuals = gr.Radio(VISUAL_CHOICES, value=VISUAL_CHOICES[0], label="Visuals")
                     go = gr.Button("🎬 GENERATE VIDEO", variant="primary", elem_id="gen")
                     gr.Examples(EXAMPLES, inputs=[topic], label="Try one")
                 with gr.Column(scale=4):
@@ -190,10 +193,10 @@ def build() -> gr.Blocks:
                         "(`ANTHROPIC_API_KEY`, `AVS_LLM`, `AVS_OLLAMA_MODEL`, `AVS_IMAGES`, `AVS_TTS`, ...).")
 
         topic.change(detect_preview, topic, detected)
-        go.click(run, [topic, duration, fmt, category],
+        go.click(run, [topic, duration, fmt, category, visuals],
                  [video, thumb, summary, title, desc, tags, script, qc_md, files, hist], concurrency_limit=1,
                  show_progress_on=[video])
-        topic.submit(run, [topic, duration, fmt, category],
+        topic.submit(run, [topic, duration, fmt, category, visuals],
                      [video, thumb, summary, title, desc, tags, script, qc_md, files, hist], concurrency_limit=1,
                  show_progress_on=[video])
         refresh.click(history_rows, None, hist)

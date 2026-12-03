@@ -143,7 +143,7 @@ Auto mode picks vertical for ≤75 s (and for most categories) and 16:9 for long
 | `AVS_LLM` | `auto` | `auto` \| `claude` \| `ollama` \| `openai_compat` \| `offline` |
 | `OLLAMA_HOST`, `AVS_OLLAMA_MODEL` | `http://localhost:11434`, `qwen2.5:7b` | Ollama |
 | `AVS_TTS` | `auto` | `auto` \| `kokoro` \| `piper` \| `espeak` |
-| `AVS_IMAGES` | `procedural` | `procedural` \| `pollinations` \| `stability` \| `diffusers` |
+| `AVS_IMAGES` | `auto` | `auto` (free AI images from Pollinations, cartoon fallback) \| `procedural` (cartoon only, offline) \| `stability` \| `diffusers` |
 | `STABILITY_API_KEY` | – | for `AVS_IMAGES=stability` |
 | `AVS_FPS`, `AVS_CRF`, `AVS_X264_PRESET` | 30, 20, veryfast | encoding |
 | `AVS_OUTPUT_DIR`, `AVS_MODELS_DIR` | `./outputs`, `./models` | folders |
@@ -162,7 +162,8 @@ Measured in the development container: **4 CPU threads, 15 GB RAM, no GPU**.
 | Voice | **Kokoro-82M** ONNX int8 | Apache-2.0 | ✅ ~0.6–1× real-time on 4 threads | best free quality found; 54 voices |
 | Voice fallback | Piper / espeak-ng | MIT / GPL-3 (external binary) | ✅ fast | espeak sounds robotic |
 | Script | Claude API / Ollama | paid per token / free | Ollama 7B: slow but OK | offline writer always available |
-| Visuals | procedural vector illustrator | own code | ✅ | consistent characters by design |
+| Visuals | **free AI images (Pollinations)**, ~5 s per image, fetched while the voice is generated | free, no key | ✅ (network) | same character description in every prompt keeps people recognisable; failed scenes are retried, then reuse the nearest AI image |
+| Visuals fallback | procedural vector illustrator | own code | ✅ | used only when the image service is unreachable, or when "Cartoon drawings" is chosen |
 | Images (optional) | SD-Turbo / FLUX.1-schnell | SD-Turbo: non-commercial; FLUX-schnell: Apache-2.0 | SD-Turbo ~10–20 s/img; FLUX needs ≥12 GB VRAM GPU | not bundled |
 | Video models | LTX-Video / Wan / CogVideoX | various | ❌ need 12–24 GB+ VRAM | deliberately **not** used on this hardware |
 | Transcription | Faster-Whisper | MIT | ✅ | **not needed**: timings come straight from sentence-level TTS |
